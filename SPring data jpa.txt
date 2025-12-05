@@ -1,0 +1,619 @@
+SPring data jpa
+
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+
+🔹 વાળી છ Strategies (Optional info):
+Strategy	Description
+AUTO	Default છે. JPA જ નક્કી કરશે કઈ strategy વાપરવી
+IDENTITY	DB ની auto-increment feature વાપરે છે
+SEQUENCE	Sequence object create થાય છે (Oracle, PostgreSQL માટે)
+TABLE	Extra table બનાવીને ID generate થાય છે (kam vaaparva ma aave)
+
+------------------------------------------------------------------------------------------------------------------------------------------
+
+In Spring Boot (and Java in general), it is not recommended to use a primitive type (like int, long, etc.) as a primary key in an entity. Instead, you should use wrapper classes like Integer, Long, etc.
+
+🚫 Why NOT use primitive types (int, long) as primary keys?
+Primitive types can't be null
+
+In JPA, when you're persisting a new entity, the primary key is usually null until it's generated (e.g., by the database using @GeneratedValue).
+
+But primitive types cannot hold null values, so you can’t represent “not yet assigned” with int or long.
+
+
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private int id;  // ❌ Bad: int can't be null
+Correct way:
+
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private Long id;  // ✅ Good: Long can be null before persistence
+Default values lead to confusion
+
+A primitive int will default to 0, which might mistakenly be interpreted as an existing ID.
+
+This can confuse JPA into thinking you're updating an existing entity with ID = 0.
+
+ORM frameworks expect nullability for new entities
+
+Spring Data JPA and Hibernate need to check whether the entity is new or existing. If the ID is null, it’s treated as new and inserted; otherwise, it’s updated. This logic breaks if the ID is a primitive type.
+
+Error-prone during entity lifecycle
+
+Using primitives can lead to bugs, especially if the ID is not initialized or set incorrectly.
+
+
+
+
+
+@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "author_sequence")
+➡️ @GeneratedValue એ બતાવે છે કે primary key value auto-generate થવી જોઈએ.
+
+strategy = GenerationType.SEQUENCE
+👉 આનો અર્થ કે ID માટે SQL SEQUENCE નો ઉપયોગ કરીને auto-generated value બનાવવામાં આવશે.
+
+generator = "author_sequence"
+👉 આ "generator" એ નીચેના @SequenceGenerator માં આપેલા નામ સાથે match થવો જોઈએ. એટલે કે કયો SEQUENCE generator વાપરવો છે, તે અહીં બતાવ્યું છે.
+
+@SequenceGenerator(
+    name = "author_sequence",
+    sequenceName = "author_sequence",
+    allocationSize = 1
+)
+➡️ @SequenceGenerator એ sequence ને define કરે છે કે કેવી રીતે ID values બનાવવી.
+
+name = "author_sequence"
+👉 આ નામ છે જે ઉપર generator = "author_sequence" સાથે match કરવું જોઈએ.
+
+sequenceName = "author_sequence"
+👉 આ actual database માં હોતી SQL SEQUENCE નું નામ છે (e.g. Oracle, PostgreSQL માં).
+
+allocationSize = 1
+👉 આ બતાવે છે કે દરેક વખતે sequence value 1-થી વધશે. એટલે દરેક insert માટે નવી value માટે DB call થશે.
+
+સામાન્ય રીતે સમજાવટ:
+તમે જ્યારે entity insert કરો છો, ત્યારે:
+
+Java એ SQL sequence (author_sequence) નો ઉપયોગ કરીને એક અનન્ય ID આપે છે.
+
+આ ID auto-generated હોય છે, અને તમે હસ્તક્ષેપ કરવો પડે નહીં.
+
+___________________________________________________________________________________________________________________
+
+
+Spring Boot (JPA) માં @OneToMany, @OneToOne, @ManyToMany સંબંધમાં mappedBy નું ઉપયોગ કરવું પડે છે ત્યારે ઘણીવાર કન્ફ્યુઝન થાય છે કે mappedBy ક્યા ક્લાસના કયા ફીલ્ડ પર લખવું?
+
+ચાલો હવે ગુજરાતી ભાષામાં સરળ રીતે સમજીએ:
+
+🔹 mappedBy શું છે?
+mappedBy એ JPA એnotation છે જે inverse side (પાછળથી રિલેશન બતાવતી સાઇડ) પર લખાય છે. એ બતાવે છે કે રિલેશનશીપ મૂળ રીતે ક્યા ફીલ્ડ દ્વારા મેનેજ થાય છે (i.e., ownership કોણ રાખે છે?).
+
+🔸 mappedBy ક્યાં ક્લાસમાં લખવું?
+તમે mappedBy એના ક્લાસમાં લખો છો જે non-owning side હોય. એટલે કે જ્યાં foreign key ન હોય.
+
+🔹 ઉદાહરણ સાથે સમજીએ:
+માનો તમારા પાસે બે Entity છે:
+Employee
+
+Department
+
+એક Departmentમાં ઘણા Employees હોય શકે છે. એટલે એક-to-મલ્ટી રિલેશન છે.
+
+java
+Copy
+Edit
+@Entity
+public class Department {
+    @Id
+    private Long id;
+    
+    private String name;
+
+    // mappedBy લખીશું અહીં
+    @OneToMany(mappedBy = "department") 
+    private List<Employee> employees;
+}
+@Entity
+public class Employee {
+    @Id
+    private Long id;
+    
+    private String name;
+
+    @ManyToOne
+    @JoinColumn(name = "department_id")
+    private Department department;
+}
+🔸 mappedBy = "department" કેમ લખ્યું?
+કારણ કે:
+
+Employee એ owning side છે (એ foreign key રાખે છે).
+
+department એ Employee ક્લાસનું ફીલ્ડ છે.
+
+એટલે Department ક્લાસમાં જ્યારે @OneToMany(mappedBy = "department") લખીએ છીએ, તો એ બતાવીએ છીએ કે "આ રિલેશનશીપ Employee ક્લાસના department ફીલ્ડ દ્વારા મેનેજ થાય છે".
+
+
+
+
+
+--------------------------------------------------------------------------------------------------------------------------------------
+
+   jakarta.persistence
+@Documented 
+@Target({ElementType.TYPE}) 
+@Retention(RetentionPolicy.RUNTIME) 
+public @interface MappedSuperclass
+extends java.lang.annotation.Annotation
+ 
+Designates a class whose mapping information is applied to the entities that inherit from it. A mapped superclass has no separate table defined for it.
+A class designated with the MappedSuperclass annotation can be mapped in the same way as an entity except that the mappings will apply only to its subclasses since no table exists for the mapped superclass itself. When applied to the subclasses the inherited mappings will apply in the context of the subclass tables. Mapping information may be overridden in such subclasses by using the AttributeOverride and AssociationOverride annotations or corresponding XML elements.
+     Example: Concrete class as a mapped superclass
+ 
+     @MappedSuperclass
+     public class Employee {
+     
+         @Id protected Integer empId;
+         @Version protected Integer version;
+         @ManyToOne @JoinColumn(name="ADDR")
+         protected Address address;
+     
+         public Integer getEmpId() { ... }
+         public void setEmpId(Integer id) { ... }
+         public Address getAddress() { ... }
+         public void setAddress(Address addr) { ... }
+     }
+     
+     // Default table is FTEMPLOYEE table
+     @Entity
+     public class FTEmployee extends Employee {
+     
+         // Inherited empId field mapped to FTEMPLOYEE.EMPID
+         // Inherited version field mapped to FTEMPLOYEE.VERSION
+         // Inherited address field mapped to FTEMPLOYEE.ADDR fk
+     
+         // Defaults to FTEMPLOYEE.SALARY
+         protected Integer salary;
+     
+         public FTEmployee() {}
+     
+         public Integer getSalary() { ... }
+     
+         public void setSalary(Integer salary) { ... }
+     }
+     
+     @Entity @Table(name="PT_EMP")
+     @AssociationOverride(
+         name="address", 
+         joincolumns=@JoinColumn(name="ADDR_ID"))
+     public class PartTimeEmployee extends Employee {
+     
+         // Inherited empId field mapped to PT_EMP.EMPID
+         // Inherited version field mapped to PT_EMP.VERSION
+         // address field mapping overridden to PT_EMP.ADDR_ID fk
+         @Column(name="WAGE")
+         protected Float hourlyWage;
+     
+         public PartTimeEmployee() {}
+     
+         public Float getHourlyWage() { ... }
+         public void setHourlyWage(Float wage) { ... }
+     }
+
+
+________________________________________________________________________________________________________________________________________________________________________-
+
+
+
+
+
+🔧 @SuperBuilder શું છે?
+@SuperBuilder એ Lombok લાઇબ્રેરીનો એક એનોટેશન છે જેનો ઉપયોગ Builder Pattern માટે થાય છે, ખાસ કરીને જ્યારે તમે Inheritance (વંશાનુક્રમ) વાપરો છો ત્યારે.
+
+🧱 સામાન્ય Builder vs SuperBuilder:
+@Builder છે તો એ માત્ર Simple class માટે કામ કરે છે.
+
+જો તમારી પાસે Parent અને Child classes છે, અને બંનેમાં builders હોવા જોઈએ — તો @SuperBuilder વાપરવો પડે.
+
+📘 ઉદાહરણ:
+🔹 Parent Class:
+java
+Copy
+Edit
+import lombok.experimental.SuperBuilder;
+
+@SuperBuilder
+public class Person {
+    private String name;
+    private int age;
+}
+🔹 Child Class:
+java
+Copy
+Edit
+import lombok.experimental.SuperBuilder;
+
+@SuperBuilder
+public class Employee extends Person {
+    private String department;
+}
+🔹 Object બનાવવો:
+java
+Copy
+Edit
+Employee emp = Employee.builder()
+                       .name("Jeel")
+                       .age(25)
+                       .department("IT")
+                       .build();
+✅ @SuperBuilder ના ફાયદા:
+Parent અને Child બંનેના ફીલ્ડ માટે builder method આપે છે.
+
+Inheritance વાળી classes માટે કોડ ઓછું લખવું પડે.
+
+Clean અને readable code આપે છે.
+
+
+
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+
+
+
+🔷 Single Table Inheritance Strategy શું છે?
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+
+આ સ્ટ્રેટેજી માં:
+
+Parent class અને એની તમામ Child classes માટે એક જ table બને છે.
+
+એ table માં બધા fields હોય છે — Parent + Child class ના.
+
+એક Discriminator column હોય છે જે બતાવે છે કે આ row કઈ class નું instance છે.
+
+📘 ઉદાહરણ:
+
+@Entity
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "type")
+public abstract class Vehicle {
+    @Id
+    private Long id;
+    private String brand;
+}
+
+@Entity
+@DiscriminatorValue("CAR")
+public class Car extends Vehicle {
+    private int noOfDoors;
+}
+
+@Entity
+@DiscriminatorValue("BIKE")
+public class Bike extends Vehicle {
+    private boolean hasCarrier;
+}
+🔹 એના Result માં એક જ Table vehicle બને છે જેમાં columns હશે:
+
+id	brand	noOfDoors	hasCarrier	type
+1	BMW	  4	         null	        CAR
+2	Honda	 null	         true	        BIKE
+
+✅ Pros (ફાયદા):
+Simple structure: એક જ table છે, so simple joins/queries.
+
+Better performance: Join legacy નથી, so faster queries.
+
+Easy to manage: Maintain કરવું અને deploy કરવું સહેલું છે.
+
+❌ Cons (ગેરફાયદા):
+Wasted columns: Null values વધુ હોય છે (unused fields for unrelated types).
+
+Table grows wide: Fields વધુ હોય તો schema મોટું બને.
+
+Data consistency maintain કરવી મુશ્કેલ બની શકે છે.
+
+📍 ક્યારે વાપરવું?
+Use SINGLE_TABLE when...
+Child classes માં fields ઓછા છે
+Performance વધુ જરૂરી છે
+Schema simplicity જોઇતી છે
+Data sparsity (nulls) વાપરવી ચાલે છે
+
+🆚 Comparison with Other Strategies:
+Strategy	Tables	Performance	Null Waste	Use Case
+SINGLE_TABLE	1	Fast	High	Simple & fast setup
+JOINED	Multi	Medium	Low	Normalized structure
+TABLE_PER_CLASS	Multi	Slow	Low	Rare use, complex hierarchy
+
+તું ઈચ્છે તો હું તારા Car Dealer Project માટે કઈ inheritance strategy perfect રહેશે એ પણ suggest કરી શકું. કહેજે જો જરૂર હોય.
+
+
+
+
+
+In Spring Data JPA, when using inheritance with entities, you have to define how the entity inheritance hierarchy is mapped to the database using the @Inheritance annotation. There are three strategies available through the InheritanceType enum:
+
+✅ 1. InheritanceType.SINGLE_TABLE
+🔸 Description:
+All classes in the hierarchy are mapped to a single table.
+
+Uses a discriminator column (e.g., @DiscriminatorColumn) to distinguish between entity types.
+
+🔸 Example:
+java
+Copy
+Edit
+@Entity
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "type")
+public class Vehicle { ... }
+
+@Entity
+public class Car extends Vehicle { ... }
+
+@Entity
+public class Bike extends Vehicle { ... }
+✅ Pros:
+Best performance: Single join query.
+
+Simpler schema: Only one table to manage.
+
+No need for JOINs.
+
+❌ Cons:
+Sparse columns: Unused fields for some types.
+
+Can't enforce NOT NULL constraints on subclass-specific fields.
+
+Harder to understand schema.
+
+🔹 When to Use:
+When subclasses share many fields.
+
+When performance is a priority.
+
+When number of subclasses is small and fixed.
+
+✅ 2. InheritanceType.TABLE_PER_CLASS
+🔸 Description:
+Each class has its own table with duplicated common fields.
+
+No discriminator column is used.
+
+🔸 Example:
+java
+Copy
+Edit
+@Entity
+@Inheritance(strategy = InheritanceType.TABLE_PER_CLASS)
+public class Vehicle { ... }
+
+@Entity
+public class Car extends Vehicle { ... }
+
+@Entity
+public class Bike extends Vehicle { ... }
+✅ Pros:
+Tables are clean and normalized.
+
+Subclasses are independent.
+
+No null columns.
+
+❌ Cons:
+Poor query performance when querying parent class (requires UNION).
+
+Not supported in some databases.
+
+No shared primary key generation—requires table per entity.
+
+🔹 When to Use:
+When querying base class is rare.
+
+When you need separate tables per entity for reporting or DB clarity.
+
+Suitable for read-optimized systems.
+
+✅ 3. InheritanceType.JOINED
+🔸 Description:
+A table for each class, with relationships via JOINs.
+
+Base class fields go into base table; subclass fields in subclass table.
+
+🔸 Example:
+java
+Copy
+Edit
+@Entity
+@Inheritance(strategy = InheritanceType.JOINED)
+public class Vehicle { ... }
+
+@Entity
+public class Car extends Vehicle { ... }
+
+@Entity
+public class Bike extends Vehicle { ... }
+✅ Pros:
+Normalized schema, no redundancy.
+
+Allows constraints (e.g., NOT NULL).
+
+Easier to maintain in large systems.
+
+❌ Cons:
+More JOINs = performance hit.
+
+Slightly complex queries.
+
+Insertion/updation involves multiple tables.
+
+🔹 When to Use:
+When normalization is important.
+
+When you frequently query subclasses and base class.
+
+Good for complex domain models.
+
+✅ Summary Table:
+Strategy	Table Structure	Performance	Schema Simplicity	Use Case
+SINGLE_TABLE	One table	✅ Fast	✅ Simple	Few subclasses, performance-critical
+TABLE_PER_CLASS	One table per class	❌ Slow for base class	✅ Clean for subclasses	Rarely query base, more reporting
+JOINED	Table per class with joins	❌ Slower	✅ Normalized	Complex hierarchy, normalized DB
+
+Let me know if you want a real code example or ER diagram for better understanding.
+
+
+
+
+
+
+
+You said:
+ yes 
+
+
+ChatGPT said:
+Great! Let's walk through a real example with code + ER diagrams for each InheritanceType strategy in Spring Data JPA, using the example of Vehicle, Car, and Bike.
+
+✅ 1. InheritanceType.SINGLE_TABLE
+🔸 Java Code
+java
+Copy
+Edit
+@Entity
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "vehicle_type")
+public abstract class Vehicle {
+    @Id @GeneratedValue
+    private Long id;
+    private String brand;
+}
+
+@Entity
+@DiscriminatorValue("CAR")
+public class Car extends Vehicle {
+    private int numberOfDoors;
+}
+
+@Entity
+@DiscriminatorValue("BIKE")
+public class Bike extends Vehicle {
+    private boolean hasCarrier;
+}
+🔸 ER Diagram
+sql
+Copy
+Edit
+Vehicle (single table)
+-------------------------
+| id | brand | numberOfDoors | hasCarrier | vehicle_type |
+----------------------------------------------------------
+| 1  | Ford  | 4             | NULL       | CAR          |
+| 2  | Hero  | NULL          | true       | BIKE         |
+🔹 Summary:
+All fields in one table.
+
+Unused subclass fields → NULL.
+
+✅ 2. InheritanceType.TABLE_PER_CLASS
+🔸 Java Code
+java
+Copy
+Edit
+@Entity
+@Inheritance(strategy = InheritanceType.TABLE_PER_CLASS)
+public abstract class Vehicle {
+    @Id @GeneratedValue
+    private Long id;
+    private String brand;
+}
+
+@Entity
+public class Car extends Vehicle {
+    private int numberOfDoors;
+}
+
+@Entity
+public class Bike extends Vehicle {
+    private boolean hasCarrier;
+}
+🔸 ER Diagram
+markdown
+Copy
+Edit
+Vehicle (abstract) – not a physical table
+
+Car
+----------------------
+| id | brand | numberOfDoors |
+------------------------------
+
+Bike
+----------------------
+| id | brand | hasCarrier    |
+------------------------------
+🔹 Summary:
+Each subclass has a separate table.
+
+Common fields duplicated.
+
+Querying all Vehicles needs a UNION.
+
+✅ 3. InheritanceType.JOINED
+🔸 Java Code
+java
+Copy
+Edit
+@Entity
+@Inheritance(strategy = InheritanceType.JOINED)
+public abstract class Vehicle {
+    @Id @GeneratedValue
+    private Long id;
+    private String brand;
+}
+
+@Entity
+public class Car extends Vehicle {
+    private int numberOfDoors;
+}
+
+@Entity
+public class Bike extends Vehicle {
+    private boolean hasCarrier;
+}
+🔸 ER Diagram
+markdown
+Copy
+Edit
+Vehicle
+----------------
+| id | brand   |
+----------------
+
+Car
+--------------------------
+| id (FK to Vehicle) | numberOfDoors |
+--------------------------
+
+Bike
+--------------------------
+| id (FK to Vehicle) | hasCarrier    |
+--------------------------
+🔹 Summary:
+Normalized schema.
+
+Querying needs JOINs, but clean and maintainable.
+
+✅ When to Use Which?
+Use Case	Recommended Strategy
+High performance, few subclasses	SINGLE_TABLE
+Reporting-focused, rarely query base class	TABLE_PER_CLASS
+Clean, normalized schema, complex hierarchy	JOINED
+
+
+
+

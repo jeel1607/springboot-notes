@@ -1,0 +1,174 @@
+Spring security
+
+@Bean: આ એક ખાસ નિશાન છે જે કહે છે કે "આ એક મહત્વપૂર્ણ વસ્તુ છે જેનો ઉપયોગ ઘરના બીજા ભાગો કરી શકે છે."
+
+public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {: આ એક નિયમ બનાવવાની જગ્યા છે. "SecurityFilterChain" એટલે સુરક્ષા નિયમોની લાંબી લાઇન. "HttpSecurity" એ દરવાજા જેવું છે, જેના પર આપણે નિયમો લગાવીએ છીએ.
+
+return http.csrf(customizer -> customizer.disable()).:
+
+CSRF (સીએસઆરએફ) એક પ્રકારની ચોરી જેવું છે. કલ્પના કર કે કોઈ ચોર તારા ઘરનો નકલી દરવાજો બનાવીને અંદર આવવાનો પ્રયત્ન કરે. આ "csrf" ચોરને રોકવાનું કામ કરે છે.
+
+disable(): આ કોડમાં, આપણે આ ચોરને રોકવાના નિયમને "બંધ" કરી દઈએ છીએ. મોટા ભાગે, આ સલામતી માટે સારો નથી, પણ કેટલીકવાર ખાસ કારણોસર તેને બંધ કરવો પડે છે. આનો અર્થ એમ થયો કે આપણે અત્યારે ચોરી સામે રક્ષણ નથી આપી રહ્યા, જે સારી વાત નથી.
+
+authorizeHttpRequests(request -> request: આ ભાગ નક્કી કરે છે કે કોણ ક્યાં જઈ શકે છે.
+
+.requestMatchers("login", "register").permitAll():
+
+"login" અને "register" એ ઘરના એવા રૂમ છે જ્યાં કોઈ પણ અંદર આવી શકે છે, જેમ કે મહેમાનોને બેસવા દેવા હોય. "permitAll()" એટલે "બધાને પરવાનગી આપો."
+
+આનો અર્થ એ થયો કે "login" (જ્યાં તું તારું નામ અને પાસવર્ડ નાખે) અને "register" (જ્યાં તું નવું ખાતું બનાવે) ત્યાં જવા માટે કોઈ પાસવર્ડની જરૂર નથી.
+
+.anyRequest().authenticated()).:
+
+"anyRequest()" એટલે "બીજા કોઈ પણ રૂમમાં."
+
+"authenticated()" એટલે "ફક્ત તે જ લોકો અંદર આવી શકે જેમણે પોતાને સાબિત કર્યું હોય કે તેઓ ખરેખર કોણ છે."
+
+આનો અર્થ એ થયો કે "login" અને "register" સિવાયના બીજા બધા રૂમમાં જવા માટે તારે પાસવર્ડ નાખીને સાબિત કરવું પડશે કે તું ખરેખર ઘરમાં રહેનાર વ્યક્તિ છે.
+
+httpBasic(Customizer.withDefaults()).:
+
+"httpBasic" એ દરવાજાની ચાવી જેવું છે. જ્યારે તું કોઈ રૂમમાં જવા માંગે છે જે સુરક્ષિત છે, ત્યારે તે તને પૂછશે કે "તારું નામ અને પાસવર્ડ શું છે?"
+
+"Customizer.withDefaults()" એટલે કે "આપણે સામાન્ય રીતે જે રીતે નામ અને પાસવર્ડ પૂછીએ છીએ, તે જ રીતે પૂછો."
+
+sessionManagement(session -> session.sessionCreationPolicy(SessionPolicy.STATELESS)):
+
+"session" એટલે તારી અને ઘર વચ્ચેની વાતચીત. જ્યારે તું ઘરમાં પ્રવેશે છે, ત્યારે તું ઘરમાં રહે ત્યાં સુધી એક "સેશન" શરૂ થાય છે.
+
+"STATELESS" (સ્ટેટલેસ) નો અર્થ એ છે કે ઘર તને યાદ રાખતું નથી. દરેક વખતે જ્યારે તું નવા રૂમમાં જાય છે, ત્યારે તે ફરીથી પૂછશે કે "તું કોણ છે?"
+
+આ મોટા ભાગે વેબ પર સુરક્ષા માટે કરવામાં આવે છે, જેથી દરેક વાતચીત નવી હોય અને કોઈ જૂની માહિતીનો દુરુપયોગ ન કરી શકે.
+
+.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class):
+
+આ એક ખાસ સુરક્ષા રક્ષકને દરવાજા પર મૂકવા જેવું છે.
+
+"jwtFilter" એ એક ખાસ પ્રકારનો સુરક્ષા રક્ષક છે જે તારા ખિસ્સામાં રહેલા "પાસ" કાર્ડ (જેને JWT કહેવાય છે) ને તપાસે છે.
+
+"UsernamePasswordAuthenticationFilter" એ બીજો સુરક્ષા રક્ષક છે જે તારા નામ અને પાસવર્ડને તપાસે છે.
+
+આ કોડ કહે છે કે "પહેલા JWT વાળા રક્ષકને પાસ કાર્ડ તપાસવા દો, અને પછી જો જરૂર પડે તો નામ અને પાસવર્ડ વાળા રક્ષકને કામ કરવા દો."
+
+.build();: આ બધું પૂરું થયા પછી, આ કહે છે કે "બસ, આ બધા નિયમો બનાવવાનું કામ પૂરું થયું."
+
+
+------------------------------------------------------------------------------------------------------------------
+
+/ CSRF Configuration - Manual Implementation
+// Lambda version: http.csrf(customizer -> customizer.disable());
+Customizer<CsrfConfigurer<HttpSecurity>> csrfCustomizer = new Customizer<CsrfConfigurer<HttpSecurity>>() {
+    @Override
+    public void customize(CsrfConfigurer<HttpSecurity> customizer) {
+        customizer.disable();
+    }
+};
+http.csrf(csrfCustomizer);
+
+// Authorization Configuration - Manual Implementation  
+// Lambda version: http.authorizeHttpRequests(request -> request.anyRequest().authenticated());
+Customizer<AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry> authCustomizer = 
+    new Customizer<AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry>() {
+        @Override
+        public void customize(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry request) {
+            request.anyRequest().authenticated();
+        }
+    };
+http.authorizeHttpRequests(authCustomizer);
+
+// HTTP Basic Authentication - Already using manual approach
+// Lambda version would be: http.httpBasic(customizer -> {});
+http.httpBasic(Customizer.withDefaults());
+
+// Session Management Configuration - Manual Implementation
+// Lambda version: http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+Customizer<SessionManagementConfigurer<HttpSecurity>> sessionCustomizer = 
+    new Customizer<SessionManagementConfigurer<HttpSecurity>>() {
+        @Override
+        public void customize(SessionManagementConfigurer<HttpSecurity> session) {
+            session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
+        }
+    };
+http.sessionManagement(sessionCustomizer);
+
+// Add JWT Filter
+http.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+
+// Build and return the SecurityFilterChain
+return http.build();
+
+// Complete method with all manual implementations:
+@Bean
+public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    
+    // 1. CSRF Configuration - Disable CSRF protection
+    Customizer<CsrfConfigurer<HttpSecurity>> csrfCustomizer = new Customizer<CsrfConfigurer<HttpSecurity>>() {
+        @Override
+        public void customize(CsrfConfigurer<HttpSecurity> customizer) {
+            customizer.disable();
+        }
+    };
+    http.csrf(csrfCustomizer);
+    
+    // 2. Authorization Configuration - All requests need authentication
+    Customizer<AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry> authCustomizer = 
+        new Customizer<AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry>() {
+            @Override
+            public void customize(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry request) {
+                request.anyRequest().authenticated();
+            }
+        };
+    http.authorizeHttpRequests(authCustomizer);
+    
+    // 3. HTTP Basic Authentication with default settings
+    http.httpBasic(Customizer.withDefaults());
+    
+    // 4. Session Management - Stateless sessions for JWT
+    Customizer<SessionManagementConfigurer<HttpSecurity>> sessionCustomizer = 
+        new Customizer<SessionManagementConfigurer<HttpSecurity>>() {
+            @Override
+            public void customize(SessionManagementConfigurer<HttpSecurity> session) {
+                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
+            }
+        };
+    http.sessionManagement(sessionCustomizer);
+    
+    // 5. Add JWT Filter before Username/Password Authentication Filter
+    http.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+    
+    // 6. Build and return the configured SecurityFilterChain
+    return http.build();
+}
+
+/* 
+EXPLANATION OF EACH PART:
+
+1. CSRF CUSTOMIZER:
+   - Creates anonymous inner class implementing Customizer interface
+   - The customize() method receives CsrfConfigurer and calls disable()
+   - CSRF is disabled because we're using JWT (stateless authentication)
+
+2. AUTHORIZATION CUSTOMIZER:
+   - Creates customizer for HTTP request authorization
+   - anyRequest().authenticated() means all endpoints require authentication
+   - No public endpoints are allowed
+
+3. HTTP BASIC AUTHENTICATION:
+   - Uses default HTTP Basic auth configuration
+   - Customizer.withDefaults() applies standard settings
+   - Allows clients to authenticate using Authorization header
+
+4. SESSION MANAGEMENT CUSTOMIZER:
+   - Configures session to be STATELESS
+   - No HTTP sessions will be created or used
+   - Perfect for JWT-based authentication
+
+5. JWT FILTER:
+   - Adds custom JWT filter before standard username/password filter
+   - JWT filter will process tokens before other authentication mechanisms
+   - Filter order is important in Spring Security chain
+
+6. BUILD:
+   - http.build() creates the final SecurityFilterChain
+   - This chain will be used by Spring Security to process requests
+*/
